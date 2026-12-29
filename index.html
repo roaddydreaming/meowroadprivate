@@ -280,5 +280,83 @@ async function refresh() {
 refresh();
 setInterval(refresh, Math.max(10000, CONFIG.REFRESH_EVERY_MS));
 </script>
+
+  <!-- ซ่อนตัวเล่นเพลง -->
+<audio id="bg-music" loop>
+  <source src="BGMCATMUSIC.mp3" type="audio/mpeg">
+</audio>
+
+<!-- ปุ่มกลมเปิด/ปิดเพลงมุมขวาล่าง -->
+<button id="music-btn" onclick="toggleMusic()" title="เปิด/ปิดเพลง">
+  <span id="music-icon">💤</span>
+</button>
+
+<style>
+  #music-btn {
+    position: fixed;
+    bottom: 20px;
+    right: 20px;
+    z-index: 999;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background-color: #FBE8A6; /* สีเหลืองพาสเทลโทนเดียวกับปุ่มหลัก */
+    border: 2px solid #FFFDF7;
+    font-size: 18px;
+    cursor: pointer;
+    box-shadow: 0 4px 10px rgba(122, 88, 51, 0.15);
+    transition: all 0.2s ease;
+  }
+
+  #music-btn:hover {
+    transform: translateY(-2px) scale(1.05);
+    background-color: #F9DF8B;
+  }
+
+  /* สีตอนเพลงกำลังเล่น */
+  #music-btn.playing {
+    background-color: #E3F0FF; /* สีฟ้าพาสเทลโทนเดียวกับผ้าห่มน้องแมว */
+  }
+</style>
+
+<script>
+  const music = document.getElementById('bg-music');
+  const btn = document.getElementById('music-btn');
+  const icon = document.getElementById('music-icon');
+  music.volume = 0.3; // ความดัง 30%
+
+  function updateButton(isPlaying) {
+    if (isPlaying) {
+      btn.classList.add('playing');
+      icon.textContent = '🎵';
+    } else {
+      btn.classList.remove('playing');
+      icon.textContent = '💤';
+    }
+  }
+
+  function toggleMusic() {
+    if (music.paused) {
+      music.play();
+      updateButton(true);
+    } else {
+      music.pause();
+      updateButton(false);
+    }
+  }
+
+  // เล่นเพลงอัตโนมัติเมื่อผู้ใช้คลิกหน้าเว็บครั้งแรก
+  document.addEventListener('click', function(e) {
+    if (e.target.closest('#music-btn')) return;
+    if (music.paused) {
+      music.play().then(() => updateButton(true)).catch(() => {});
+    }
+  }, { once: true });
+</script>
+
 </body>
 </html>
