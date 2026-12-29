@@ -84,7 +84,7 @@ footer{text-align:center;color:#b49a7e;font-size:11px;margin-top:22px}.contact-l
 
     <section class="summary-grid" aria-label="สรุปจำนวนปลาและผู้สนับสนุนล่าสุด">
       <div class="summary-card waiting">
-        <div class="value">รอลุ้นกันน้า</div>
+        <div class="value">นับปลาสักครู่ค้าบ</div>
       </div>
       <div class="summary-card latest">
         <div class="label" id="latestRank">ผู้สนับสนุนล่าสุด</div>
@@ -152,7 +152,7 @@ function groupDonations(rows) {
 function render(publicRows, latest, sourceLabel) {
   const donors = groupDonations(publicRows);
   const total = donors.reduce((sum, donor)=>sum + donor.amount, 0);
-  $("heroTotal").textContent = "มารอลุ้นกันน้า";
+  $("heroTotal").textContent = "รอลุ้นค้าบ";
 
   if (latest && latest.name) {
     $("latestRank").textContent = "ผู้สนับสนุนพุงกะทิ";
