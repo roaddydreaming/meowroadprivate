@@ -225,20 +225,32 @@ footer{text-align:center;color:#b49a7e;font-size:11px;margin-top:22px}.contact-l
   function getRank(amount) {
     return (RANKS.find(([min]) => amount >= min) || [0, "ผู้มาเยือน"])[1];
   }
-  let jsonpCounter = 0;
   function readSheet(gid) {
     return new Promise((resolve, reject) => {
-      const callback = "meowroadSheetCallback" + (++jsonpCounter);
       const script = document.createElement("script");
       let settled = false;
+      const previousGoogle = window.google;
+      const googleRoot = window.google || (window.google = {});
+      const previousVisualization = googleRoot.visualization;
+      const visualization = googleRoot.visualization || (googleRoot.visualization = {});
+      const previousQuery = visualization.Query;
+      const query = visualization.Query || (visualization.Query = {});
+      const previousSetResponse = query.setResponse;
+      const restore = () => {
+        if (previousSetResponse === undefined) delete query.setResponse;
+        else query.setResponse = previousSetResponse;
+        if (previousQuery === undefined) delete visualization.Query;
+        if (previousVisualization === undefined) delete googleRoot.visualization;
+        if (previousGoogle === undefined && !Object.keys(googleRoot).length) delete window.google;
+      };
       const cleanup = () => {
         if (script.parentNode) script.parentNode.removeChild(script);
-        try { delete window[callback]; } catch (_) { window[callback] = undefined; }
+        restore();
         clearTimeout(timeout);
       };
       const finish = (fn, value) => { if (settled) return; settled = true; cleanup(); fn(value); };
       const timeout = setTimeout(() => finish(reject, new Error("Google Sheets ไม่ตอบกลับภายในเวลาที่กำหนด")), 15000);
-      window[callback] = payload => {
+      query.setResponse = payload => {
         if (!payload || !payload.table || !Array.isArray(payload.table.rows)) {
           finish(reject, new Error("ไม่พบแถวข้อมูลใน Google Sheets"));
           return;
@@ -246,7 +258,8 @@ footer{text-align:center;color:#b49a7e;font-size:11px;margin-top:22px}.contact-l
         finish(resolve, payload.table.rows);
       };
       script.onerror = () => finish(reject, new Error("เชื่อมต่อ Google Sheets ไม่สำเร็จ กรุณาตรวจสอบการแชร์ชีต"));
-      script.src = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?gid=${gid}&tqx=out:json;responseHandler:${callback}`;
+      // ใช้รูปแบบตอบกลับมาตรฐานของ Google Visualization แทน responseHandler แบบกำหนดเอง
+      script.src = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?gid=${gid}&tqx=out:json`;
       document.head.appendChild(script);
     });
   }
