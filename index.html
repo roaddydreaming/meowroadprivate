@@ -309,10 +309,13 @@ async function loadBoard() {
     );
     const latestAmount = Number(data.latestAmount || 0);
 
-    $("latestRank").textContent = latestName;
-    $("latestDonation").textContent = latestAmount
-      ? `${format(latestAmount)} ปลา`
-      : "ขอบคุณค่ะ ♡";
+$("latestRank").textContent = latestAmount
+  ? getRank(latestAmount)
+  : "ผู้สนับสนุนล่าสุด";
+
+$("latestDonation").textContent = latestAmount
+  ? `${latestName} ${format(latestAmount)}`
+  : latestName;
 
     const board = $("leaderboard");
     board.replaceChildren();
