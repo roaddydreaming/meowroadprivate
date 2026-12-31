@@ -185,7 +185,7 @@ footer{text-align:center;color:#b49a7e;font-size:11px;margin-top:22px}.contact-l
   const ADMIN_UID = "B67LBzcWjvYlLwQ0NneiXx882q83";
   const SHEET_ID = "1Dy1Q4Gjp7B3_Hsgf6d0d8hSexc8qPVSgwD6uFuFpRF";
   const PUBLIC_GID = "472380024";
-  const DISPLAY_GID = "533382433";
+  const DISPLAY_GID = "533382433"; // GID นี้เป็นข้อมูลดิบชุดเดียวกัน จึงไม่อ่านซ้ำ
   const RANKS = [
     [10000, "เทพเหมียว"],
     [7000, "ผู้พิทักษ์อาณาจักรฝันหวาน"],
@@ -264,14 +264,16 @@ footer{text-align:center;color:#b49a7e;font-size:11px;margin-top:22px}.contact-l
   async function loadBoard() {
     dataStatus.textContent = "กำลังโหลดข้อมูลจาก Google Sheets…";
     try {
-      const [publicRows, displayRows] = await Promise.all([readSheet(PUBLIC_GID), readSheet(DISPLAY_GID)]);
+      // ทั้งสอง GID ที่ตรวจสอบได้ชี้ไปยังรายการโดเนทดิบชุดเดียวกัน
+      // อ่านเพียงครั้งเดียวเพื่อไม่ให้นับยอดซ้ำ: คอลัมน์ C = ยอดเงิน, F = ชื่อแสดงผล
+      const donationRows = await readSheet(PUBLIC_GID);
       const donors = new Map();
       let anonymousIndex = 0;
       let total = 0;
-      publicRows.forEach(row => {
-        const name = String(cell(row, 0) || "").trim();
-        const amount = numeric(cell(row, 1));
-        if (!name || amount <= 0) return;
+      const validRows = donationRows.filter(row => numeric(cell(row, 2)) > 0);
+      validRows.forEach(row => {
+        const name = String(cell(row, 5) || "ไม่ระบุชื่อ").trim() || "ไม่ระบุชื่อ";
+        const amount = numeric(cell(row, 2));
         total += amount;
         if (name.toLowerCase() === "anonymous") {
           donors.set(`__anonymous_${anonymousIndex++}`, { name: "Anonymous", amount });
@@ -284,9 +286,9 @@ footer{text-align:center;color:#b49a7e;font-size:11px;margin-top:22px}.contact-l
       const sorted = Array.from(donors.values()).sort((a, b) => b.amount - a.amount);
       $("heroTotal").textContent = format(total);
       $("summaryTotal").textContent = format(total);
-      const latest = [...displayRows].reverse().find(row => String(cell(row, 5) || "").trim() || cell(row, 2) !== "");
+      const latest = validRows[validRows.length - 1];
       if (latest) {
-        const latestName = String(cell(latest, 5) || "ผู้สนับสนุนล่าสุด").trim();
+        const latestName = String(cell(latest, 5) || "ผู้สนับสนุนล่าสุด").trim() || "ผู้สนับสนุนล่าสุด";
         const latestAmount = numeric(cell(latest, 2));
         $("latestRank").textContent = latestName;
         $("latestDonation").textContent = latestAmount ? `${format(latestAmount)} ปลา` : "ขอบคุณค่ะ ♡";
