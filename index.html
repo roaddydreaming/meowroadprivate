@@ -185,7 +185,7 @@ footer{text-align:center;color:#b49a7e;font-size:11px;margin-top:22px}.contact-l
   const ADMIN_UID = "B67LBzcWjvYlLwQ0NneiXx882q83";
   const SHEET_ID = "1Dy1Q4Gjp7B3_Hsgf6d0d8hSexc8qPVSgwD6uFuFpRF";
   const PUBLIC_GID = "472380024";
-  const DISPLAY_GID = "533382433"; // GID นี้เป็นข้อมูลดิบชุดเดียวกัน จึงไม่อ่านซ้ำ
+  const DISPLAY_GID = "533382433"; // ใช้แสดงผู้สนับสนุนล่าสุดจากหน้า 3
   const RANKS = [
     [10000, "เทพเหมียว"],
     [7000, "ผู้พิทักษ์อาณาจักรฝันหวาน"],
@@ -277,9 +277,11 @@ footer{text-align:center;color:#b49a7e;font-size:11px;margin-top:22px}.contact-l
   async function loadBoard() {
     dataStatus.textContent = "กำลังโหลดข้อมูลจาก Google Sheets…";
     try {
-      // ทั้งสอง GID ที่ตรวจสอบได้ชี้ไปยังรายการโดเนทดิบชุดเดียวกัน
-      // อ่านเพียงครั้งเดียวเพื่อไม่ให้นับยอดซ้ำ: คอลัมน์ C = ยอดเงิน, F = ชื่อแสดงผล
-      const donationRows = await readSheet(PUBLIC_GID);
+    // หน้า 2 ใช้คำนวณยอดรวมและอันดับ ส่วนหน้า 3 ใช้แสดงผู้สนับสนุนล่าสุด
+      const [donationRows, latestRows] = await Promise.all([
+        readSheet(PUBLIC_GID),
+        readSheet(DISPLAY_GID)
+      ]);
       const donors = new Map();
       let anonymousIndex = 0;
       let total = 0;
@@ -299,7 +301,7 @@ footer{text-align:center;color:#b49a7e;font-size:11px;margin-top:22px}.contact-l
       const sorted = Array.from(donors.values()).sort((a, b) => b.amount - a.amount);
       $("heroTotal").textContent = format(total);
       $("summaryTotal").textContent = format(total);
-      const latest = validRows[validRows.length - 1];
+      const latest = latestRows.filter(row => numeric(cell(row, 2)) > 0).slice(-1)[0];
       if (latest) {
         const latestName = String(cell(latest, 5) || "ผู้สนับสนุนล่าสุด").trim() || "ผู้สนับสนุนล่าสุด";
         const latestAmount = numeric(cell(latest, 2));
