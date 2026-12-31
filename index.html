@@ -478,5 +478,101 @@ $("latestDonation").textContent = latestAmount
 })();
 </script>
 
+  <!-- เพิ่มคำสั่ง autoplay เพื่อให้พยายามเล่นทันทีที่โหลดหน้าเว็บ -->
+<audio id="bg-music" loop autoplay>
+  <source src="BGMCATMUSIC.mp3" type="audio/mpeg">
+</audio>
+
+<!-- ปุ่มกลมเปิด/ปิดเพลงมุมขวาล่าง -->
+<button id="music-btn" onclick="toggleMusic()" title="เปิด/ปิดเพลง">
+  <span id="music-icon">💤</span>
+</button>
+
+<style>
+  #music-btn {
+    position: fixed;
+    bottom: 20px;
+    right: 20px;
+    z-index: 999;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background-color: #FBE8A6;
+    border: 2px solid #FFFDF7;
+    font-size: 18px;
+    cursor: pointer;
+    box-shadow: 0 4px 10px rgba(122, 88, 51, 0.15);
+    transition: all 0.2s ease;
+  }
+
+  #music-btn:hover {
+    transform: translateY(-2px) scale(1.05);
+    background-color: #F9DF8B;
+  }
+
+  #music-btn.playing {
+    background-color: #E3F0FF;
+  }
+</style>
+
+<script>
+  const music = document.getElementById('bg-music');
+  const btn = document.getElementById('music-btn');
+  const icon = document.getElementById('music-icon');
+  music.volume = 0.3;
+
+  function updateButton(isPlaying) {
+    if (isPlaying) {
+      btn.classList.add('playing');
+      icon.textContent = '🎵';
+    } else {
+      btn.classList.remove('playing');
+      icon.textContent = '💤';
+    }
+  }
+
+  function tryPlayMusic() {
+    if (music.paused) {
+      music.play().then(() => {
+        updateButton(true);
+        // ลบตัวดักจับออกเมื่อเพลงเล่นสำเร็จแล้ว
+        ['click', 'touchstart', 'keydown'].forEach(evt => 
+          document.removeEventListener(evt, onFirstInteract)
+        );
+      }).catch(() => {
+        // กรณีเบราว์เซอร์บล็อกไว้ ปุ่มจะยังคงเป็นรูป 💤 รอการแตะหน้าจอ
+        updateButton(false);
+      });
+    }
+  }
+
+  function onFirstInteract(e) {
+    if (e.target.closest('#music-btn')) return;
+    tryPlayMusic();
+  }
+
+  function toggleMusic() {
+    if (music.paused) {
+      music.play();
+      updateButton(true);
+    } else {
+      music.pause();
+      updateButton(false);
+    }
+  }
+
+  // 1. สั่งให้พยายามเล่นทันทีที่เปิดหน้าเว็บ
+  window.addEventListener('DOMContentLoaded', tryPlayMusic);
+
+  // 2. หากถูกบล็อก ให้เล่นทันทีที่แตะหน้าจอ (มือถือ) คลิก (คอม) หรือกดปุ่มใดๆ
+  ['click', 'touchstart', 'keydown'].forEach(evt => 
+    document.addEventListener(evt, onFirstInteract, { passive: true })
+  );
+</script>
+
 </body>
 </html>
