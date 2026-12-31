@@ -274,63 +274,90 @@ footer{text-align:center;color:#b49a7e;font-size:11px;margin-top:22px}.contact-l
     return Number.isFinite(parsed) ? parsed : 0;
   }
   function format(value) { return Math.round(value).toLocaleString("th-TH"); }
-  async function loadBoard() {
-    dataStatus.textContent = "กำลังโหลดข้อมูลจาก Google Sheets…";
-    try {
-    // หน้า 2 ใช้คำนวณยอดรวมและอันดับ ส่วนหน้า 3 ใช้แสดงผู้สนับสนุนล่าสุด
-      const [donationRows, latestRows] = await Promise.all([
-        readSheet(PUBLIC_GID),
-        readSheet(DISPLAY_GID)
-      ]);
-      const donors = new Map();
-      let anonymousIndex = 0;
-      let total = 0;
-      const validRows = donationRows.filter(row => numeric(cell(row, 2)) > 0);
-      validRows.forEach(row => {
-        const name = String(cell(row, 5) || "ไม่ระบุชื่อ").trim() || "ไม่ระบุชื่อ";
-        const amount = numeric(cell(row, 2));
-        total += amount;
-        if (name.toLowerCase() === "anonymous") {
-          donors.set(`__anonymous_${anonymousIndex++}`, { name: "Anonymous", amount });
-        } else {
-          const key = name.toLocaleLowerCase();
-          const existing = donors.get(key);
-          donors.set(key, { name: existing ? existing.name : name, amount: (existing ? existing.amount : 0) + amount });
-        }
-      });
-      const sorted = Array.from(donors.values()).sort((a, b) => b.amount - a.amount);
-      $("heroTotal").textContent = format(total);
-      $("summaryTotal").textContent = format(total);
-      const latest = latestRows.filter(row => numeric(cell(row, 2)) > 0).slice(-1)[0];
-      if (latest) {
-        const latestName = String(cell(latest, 5) || "ผู้สนับสนุนล่าสุด").trim() || "ผู้สนับสนุนล่าสุด";
-        const latestAmount = numeric(cell(latest, 2));
-        $("latestRank").textContent = latestName;
-        $("latestDonation").textContent = latestAmount ? `${format(latestAmount)} ปลา` : "ขอบคุณค่ะ ♡";
-      }
-      const board = $("leaderboard");
-      board.replaceChildren();
-      if (!sorted.length) {
-        board.innerHTML = '<div class="empty">ยังไม่มีข้อมูลผู้สนับสนุน</div>';
-      } else {
-        sorted.forEach((donor, index) => {
-          const row = document.createElement("div");
-          row.className = "donor-row";
-          const rank = document.createElement("span"); rank.className = "rank"; rank.textContent = index + 1;
-          const info = document.createElement("div");
-          const name = document.createElement("div"); name.className = "donor-name"; name.textContent = donor.name;
-          const title = document.createElement("div"); title.className = "donor-title"; title.textContent = getRank(donor.amount);
-          info.append(name, title);
-          const amount = document.createElement("span"); amount.className = "donor-amount"; amount.textContent = format(donor.amount);
-          row.append(rank, info, amount); board.append(row);
-        });
-      }
-      dataStatus.textContent = `อัปเดตข้อมูลล่าสุดแล้ว · ${new Date().toLocaleTimeString("th-TH")}`;
-    } catch (error) {
-      console.error("Google Sheets loading error:", error);
-      dataStatus.textContent = "โหลดข้อมูลไม่สำเร็จ: " + (error.message || "กรุณาตรวจสอบการเผยแพร่ Google Sheets และการเชื่อมต่อ");
+
+async function loadBoard() {
+  dataStatus.textContent = "กำลังโหลดข้อมูลจาก Firebase…";
+
+  try {
+    const snapshot = await db
+      .collection("publicBoard")
+      .doc("current")
+      .get();
+
+    if (!snapshot.exists) {
+      throw new Error("ยังไม่พบข้อมูลบอร์ดใน Firebase");
     }
+
+    const data = snapshot.data();
+
+    const total = Number(data.total || 0);
+    const sorted = Array.isArray(data.leaderboard)
+      ? data.leaderboard
+          .map(donor => ({
+            name: String(donor.name || "ไม่ระบุชื่อ"),
+            amount: Number(donor.amount || 0)
+          }))
+          .filter(donor => donor.amount > 0)
+          .sort((a, b) => b.amount - a.amount)
+      : [];
+
+    $("heroTotal").textContent = format(total);
+    $("summaryTotal").textContent = format(total);
+
+    const latestName = String(
+      data.latestName || "ผู้สนับสนุนล่าสุด"
+    );
+    const latestAmount = Number(data.latestAmount || 0);
+
+    $("latestRank").textContent = latestName;
+    $("latestDonation").textContent = latestAmount
+      ? `${format(latestAmount)} ปลา`
+      : "ขอบคุณค่ะ ♡";
+
+    const board = $("leaderboard");
+    board.replaceChildren();
+
+    if (!sorted.length) {
+      board.innerHTML = '<div class="empty">ยังไม่มีข้อมูลผู้สนับสนุน</div>';
+    } else {
+      sorted.forEach((donor, index) => {
+        const row = document.createElement("div");
+        row.className = "donor-row";
+
+        const rank = document.createElement("span");
+        rank.className = "rank";
+        rank.textContent = index + 1;
+
+        const info = document.createElement("div");
+
+        const name = document.createElement("div");
+        name.className = "donor-name";
+        name.textContent = donor.name;
+
+        const title = document.createElement("div");
+        title.className = "donor-title";
+        title.textContent = getRank(donor.amount);
+
+        info.append(name, title);
+
+        const amount = document.createElement("span");
+        amount.className = "donor-amount";
+        amount.textContent = format(donor.amount);
+
+        row.append(rank, info, amount);
+        board.append(row);
+      });
+    }
+
+    dataStatus.textContent =
+      `อัปเดตข้อมูลล่าสุดแล้ว · ${new Date().toLocaleTimeString("th-TH")}`;
+
+  } catch (error) {
+    console.error("Firebase loading error:", error);
+    dataStatus.textContent =
+      "โหลดข้อมูลไม่สำเร็จ: " + (error.message || "กรุณาตรวจสอบการเชื่อมต่อ Firebase");
   }
+}
   async function renderMembers() {
     if (!isAdmin) return;
     memberList.replaceChildren();
