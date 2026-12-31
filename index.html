@@ -106,15 +106,15 @@ footer{text-align:center;color:#b49a7e;font-size:11px;margin-top:22px}.contact-l
 <div id="auth-screen" role="dialog" aria-modal="true" aria-labelledby="auth-title">
   <section id="auth-card">
     <h1 id="auth-title">MEOWROAD's private</h1>
-    <p>เข้าสู่ระบบด้วย Google เพื่อยืนยันตัวตนผู้ดูแลเว็บไซต์</p>
+    <p>เข้าสู่ระบบด้วย Google เพื่อเข้าชมบอร์ดส่วนตัว</p>
     <button id="google-login" type="button"><span aria-hidden="true">G</span> เข้าสู่ระบบด้วย Google</button>
-    <div id="auth-status" role="status">กรุณาใช้บัญชี Google ของผู้ดูแลระบบ</div>
+    <div id="auth-status" role="status">กรุณาเข้าสู่ระบบด้วยบัญชี Google ที่ได้รับอนุญาต</div>
     <div id="uid-panel">
       <strong>ยืนยันบัญชีผู้ดูแลแล้ว</strong>
       <div>อีเมล: <span id="admin-email"></span></div>
       <div style="margin-top:8px">User UID: <span id="admin-uid"></span></div>
       <button id="copy-uid" type="button">คัดลอก User UID</button>
-      <p style="margin:10px 0 0">Google Login ผ่านแล้วค่ะ ขั้นตอนถัดไปเราจะตั้งค่าสิทธิ์ Firestore ก่อนเปิดข้อมูลบนบอร์ด</p>
+      <p style="margin:10px 0 0">บัญชีผู้ดูแลระบบได้รับอนุญาตให้จัดการสมาชิกได้ค่ะ</p>
     </div>
   </section>
 </div>
@@ -147,6 +147,16 @@ footer{text-align:center;color:#b49a7e;font-size:11px;margin-top:22px}.contact-l
       <div id="leaderboard"><div class="empty">กำลังโหลดข้อมูลผู้สนับสนุน…</div></div>
     </section>
     <div class="status" id="dataStatus" role="status">กำลังเชื่อมต่อ Google Sheets…</div>
+    <section id="admin-panel" aria-label="จัดการสมาชิก" style="display:none;margin:18px auto 0;max-width:720px;background:#fffdf8;border:2px solid #f1dfc8;border-radius:18px;padding:16px;box-shadow:0 5px 0 rgba(229,190,160,.18)">
+      <h2 style="font-family:Mali,sans-serif;text-align:center;font-size:18px;color:#9E7853;margin:0 0 8px">จัดการสมาชิก</h2>
+      <p style="font-size:12px;color:#a88b70;text-align:center;margin:0 0 12px">เพิ่มอีเมล Google เพื่ออนุญาตให้เข้าชมบอร์ด หรือถอนสิทธิ์สมาชิก</p>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <input id="member-email" type="email" placeholder="กรอกอีเมล Google ของสมาชิก" autocomplete="email" style="flex:1;min-width:210px;border:1px solid #e5bea0;border-radius:12px;padding:10px 12px;font:13px Prompt,sans-serif;color:#76583f">
+        <button id="add-member" type="button" style="border:0;border-radius:12px;padding:10px 16px;background:#d7e5fc;color:#5d759b;font:600 13px Prompt,sans-serif;cursor:pointer">เพิ่มสมาชิก</button>
+      </div>
+      <div id="member-status" class="status" role="status"></div>
+      <div id="member-list" style="margin-top:8px"></div>
+    </section>
   </main>
   <footer>ขอบคุณที่เป็นส่วนหนึ่งของการเดินทางครั้งนี้ ♡<span class="contact-line">contact @mitocody</span></footer>
 </div>
@@ -160,8 +170,10 @@ footer{text-align:center;color:#b49a7e;font-size:11px;margin-top:22px}.contact-l
 
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
 <script>
 (function () {
+  "use strict";
   const firebaseConfig = {
     apiKey: "AIzaSyC7XL4ZaNcVtttIcBL64TvntpcTYFxUviQ",
     authDomain: "meowroad-private-board-a5e02.firebaseapp.com",
@@ -170,68 +182,245 @@ footer{text-align:center;color:#b49a7e;font-size:11px;margin-top:22px}.contact-l
     messagingSenderId: "1094277438492",
     appId: "1:1094277438492:web:5a7a179a7f8c6ff50613d9"
   };
+  const ADMIN_UID = "B67LBzcWjvYlLwQ0NneiXx882q83";
+  const SHEET_ID = "1Dy1Q4Gjp7B3_Hsgf6d0d8hSexc8qPVSgwD6uFuFpRF";
+  const PUBLIC_GID = "472380024";
+  const DISPLAY_GID = "533382433";
+  const RANKS = [
+    [10000, "เทพเหมียว"],
+    [7000, "ผู้พิทักษ์อาณาจักรฝันหวาน"],
+    [5000, "มหาเศรษฐีโรงงานแซลมอน"],
+    [3000, "เจ้าหญิงเงือกแห่งท้องทะเล"],
+    [1000, "นางฟ้าแม่ทูนหัว"],
+    [500, "เชฟปรุงปลาทูทองคำ"],
+    [100, "กัปตันเรือขนส่งปลา"],
+    [50, "ภูติส่งเสบียงตัวน้อย"],
+    [1, "นักตกปลาพเนจร"]
+  ];
 
-  const status = document.getElementById("auth-status");
-  const loginButton = document.getElementById("google-login");
-  const uidPanel = document.getElementById("uid-panel");
-  const adminEmail = document.getElementById("admin-email");
-  const adminUid = document.getElementById("admin-uid");
-  const ADMIN_EMAIL = "mitocody0110@gmail.com";
+  const $ = id => document.getElementById(id);
+  const authScreen = $("auth-screen");
+  const status = $("auth-status");
+  const loginButton = $("google-login");
+  const uidPanel = $("uid-panel");
+  const adminPanel = $("admin-panel");
+  const memberStatus = $("member-status");
+  const memberList = $("member-list");
+  const dataStatus = $("dataStatus");
+  let auth, db, currentUser, isAdmin = false, refreshTimer = null;
+
+  function showBoard() {
+    document.body.classList.remove("auth-locked");
+    authScreen.style.display = "none";
+  }
+  function showLogin(message) {
+    document.body.classList.add("auth-locked");
+    authScreen.style.display = "flex";
+    uidPanel.style.display = "none";
+    adminPanel.style.display = "none";
+    status.textContent = message || "กรุณาเข้าสู่ระบบด้วยบัญชี Google ที่ได้รับอนุญาต";
+    loginButton.disabled = false;
+    loginButton.textContent = "G  เข้าสู่ระบบด้วย Google";
+  }
+  function getRank(amount) {
+    return (RANKS.find(([min]) => amount >= min) || [0, "ผู้มาเยือน"])[1];
+  }
+  let jsonpCounter = 0;
+  function readSheet(gid) {
+    return new Promise((resolve, reject) => {
+      const callback = "meowroadSheetCallback" + (++jsonpCounter);
+      const script = document.createElement("script");
+      let settled = false;
+      const cleanup = () => {
+        if (script.parentNode) script.parentNode.removeChild(script);
+        try { delete window[callback]; } catch (_) { window[callback] = undefined; }
+        clearTimeout(timeout);
+      };
+      const finish = (fn, value) => { if (settled) return; settled = true; cleanup(); fn(value); };
+      const timeout = setTimeout(() => finish(reject, new Error("Google Sheets ไม่ตอบกลับภายในเวลาที่กำหนด")), 15000);
+      window[callback] = payload => {
+        if (!payload || !payload.table || !Array.isArray(payload.table.rows)) {
+          finish(reject, new Error("ไม่พบแถวข้อมูลใน Google Sheets"));
+          return;
+        }
+        finish(resolve, payload.table.rows);
+      };
+      script.onerror = () => finish(reject, new Error("เชื่อมต่อ Google Sheets ไม่สำเร็จ กรุณาตรวจสอบการแชร์ชีต"));
+      script.src = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?gid=${gid}&tqx=out:json;responseHandler:${callback}`;
+      document.head.appendChild(script);
+    });
+  }
+  function cell(row, index) {
+    const item = row && row.c && row.c[index];
+    if (!item) return "";
+    return item.v != null ? item.v : (item.f != null ? item.f : "");
+  }
+  function numeric(value) {
+    if (typeof value === "number") return value;
+    const parsed = Number(String(value ?? "").replace(/[,฿\s]/g, ""));
+    return Number.isFinite(parsed) ? parsed : 0;
+  }
+  function format(value) { return Math.round(value).toLocaleString("th-TH"); }
+  async function loadBoard() {
+    dataStatus.textContent = "กำลังโหลดข้อมูลจาก Google Sheets…";
+    try {
+      const [publicRows, displayRows] = await Promise.all([readSheet(PUBLIC_GID), readSheet(DISPLAY_GID)]);
+      const donors = new Map();
+      let anonymousIndex = 0;
+      let total = 0;
+      publicRows.forEach(row => {
+        const name = String(cell(row, 0) || "").trim();
+        const amount = numeric(cell(row, 1));
+        if (!name || amount <= 0) return;
+        total += amount;
+        if (name.toLowerCase() === "anonymous") {
+          donors.set(`__anonymous_${anonymousIndex++}`, { name: "Anonymous", amount });
+        } else {
+          const key = name.toLocaleLowerCase();
+          const existing = donors.get(key);
+          donors.set(key, { name: existing ? existing.name : name, amount: (existing ? existing.amount : 0) + amount });
+        }
+      });
+      const sorted = Array.from(donors.values()).sort((a, b) => b.amount - a.amount);
+      $("heroTotal").textContent = format(total);
+      $("summaryTotal").textContent = format(total);
+      const latest = [...displayRows].reverse().find(row => String(cell(row, 5) || "").trim() || cell(row, 2) !== "");
+      if (latest) {
+        const latestName = String(cell(latest, 5) || "ผู้สนับสนุนล่าสุด").trim();
+        const latestAmount = numeric(cell(latest, 2));
+        $("latestRank").textContent = latestName;
+        $("latestDonation").textContent = latestAmount ? `${format(latestAmount)} ปลา` : "ขอบคุณค่ะ ♡";
+      }
+      const board = $("leaderboard");
+      board.replaceChildren();
+      if (!sorted.length) {
+        board.innerHTML = '<div class="empty">ยังไม่มีข้อมูลผู้สนับสนุน</div>';
+      } else {
+        sorted.forEach((donor, index) => {
+          const row = document.createElement("div");
+          row.className = "donor-row";
+          const rank = document.createElement("span"); rank.className = "rank"; rank.textContent = index + 1;
+          const info = document.createElement("div");
+          const name = document.createElement("div"); name.className = "donor-name"; name.textContent = donor.name;
+          const title = document.createElement("div"); title.className = "donor-title"; title.textContent = getRank(donor.amount);
+          info.append(name, title);
+          const amount = document.createElement("span"); amount.className = "donor-amount"; amount.textContent = format(donor.amount);
+          row.append(rank, info, amount); board.append(row);
+        });
+      }
+      dataStatus.textContent = `อัปเดตข้อมูลล่าสุดแล้ว · ${new Date().toLocaleTimeString("th-TH")}`;
+    } catch (error) {
+      console.error("Google Sheets loading error:", error);
+      dataStatus.textContent = "โหลดข้อมูลไม่สำเร็จ: " + (error.message || "กรุณาตรวจสอบการเผยแพร่ Google Sheets และการเชื่อมต่อ");
+    }
+  }
+  async function renderMembers() {
+    if (!isAdmin) return;
+    memberList.replaceChildren();
+    memberStatus.textContent = "กำลังโหลดรายชื่อสมาชิก…";
+    try {
+      const snapshot = await db.collection("allowedEmails").orderBy("email").get();
+      if (snapshot.empty) {
+        memberStatus.textContent = "ยังไม่มีสมาชิกที่เพิ่มไว้ (นอกจากแอดมิน)";
+        return;
+      }
+      memberStatus.textContent = `สมาชิกที่อนุญาต ${snapshot.size} บัญชี`;
+      snapshot.forEach(doc => {
+        const data = doc.data();
+        const line = document.createElement("div");
+        line.style.cssText = "display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 2px;border-top:1px solid #f4e9dc;font-size:12px;overflow-wrap:anywhere";
+        const email = document.createElement("span"); email.textContent = data.email || doc.id;
+        const remove = document.createElement("button"); remove.type = "button"; remove.textContent = "ถอนสิทธิ์";
+        remove.style.cssText = "flex:none;border:1px solid #efc9b9;border-radius:10px;padding:6px 10px;background:#fff4ef;color:#a56d59;font:12px Prompt,sans-serif;cursor:pointer";
+        remove.addEventListener("click", async () => {
+          if (!window.confirm(`ต้องการถอนสิทธิ์ ${data.email || doc.id} ใช่ไหมคะ?`)) return;
+          remove.disabled = true;
+          try { await db.collection("allowedEmails").doc(doc.id).delete(); await renderMembers(); }
+          catch (e) { memberStatus.textContent = "ถอนสิทธิ์ไม่สำเร็จ: " + e.message; remove.disabled = false; }
+        });
+        line.append(email, remove); memberList.append(line);
+      });
+    } catch (error) {
+      console.error("Member list error:", error);
+      memberStatus.textContent = "โหลดรายชื่อไม่สำเร็จ: " + error.message;
+    }
+  }
 
   try {
     if (!window.firebase) throw new Error("โหลด Firebase SDK ไม่สำเร็จ กรุณาตรวจสอบอินเทอร์เน็ต");
     if (!firebase.apps.length) firebase.initializeApp(firebaseConfig);
-    const auth = firebase.auth();
+    auth = firebase.auth();
+    db = firebase.firestore();
     auth.useDeviceLanguage();
-
     const provider = new firebase.auth.GoogleAuthProvider();
     provider.setCustomParameters({ prompt: "select_account" });
 
-    loginButton.addEventListener("click", async function () {
+    loginButton.addEventListener("click", async () => {
       loginButton.disabled = true;
       status.textContent = "กำลังเปิดหน้าต่าง Google Login…";
-      try {
-        await auth.signInWithPopup(provider);
-      } catch (error) {
+      try { await auth.signInWithPopup(provider); }
+      catch (error) {
         console.error("Google sign-in error:", error);
-        status.textContent = (error && error.code ? error.code + ": " : "") +
-          (error && error.message ? error.message : "เข้าสู่ระบบไม่สำเร็จ กรุณาลองอีกครั้ง");
+        status.textContent = (error.code ? error.code + ": " : "") + (error.message || "เข้าสู่ระบบไม่สำเร็จ");
         loginButton.disabled = false;
       }
     });
 
-    auth.onAuthStateChanged(async function (user) {
-      uidPanel.style.display = "none";
-      if (!user) {
-        status.textContent = "กรุณาใช้บัญชี Google ของผู้ดูแลระบบ";
-        loginButton.disabled = false;
-        loginButton.textContent = "G  เข้าสู่ระบบด้วย Google";
-        return;
-      }
-
-      const email = String(user.email || "").toLowerCase();
-      if (!user.emailVerified || email !== ADMIN_EMAIL) {
-        status.textContent = "บัญชีนี้ไม่ได้รับอนุญาต ระบบกำลังออกจากระบบ…";
-        try { await auth.signOut(); } catch (e) { console.error(e); }
-        loginButton.disabled = false;
-        return;
-      }
-
-      status.textContent = "ยืนยันตัวตนสำเร็จค่ะ เก็บ User UID นี้ไว้สำหรับตั้งค่าสิทธิ์ Firestore";
-      adminEmail.textContent = user.email || "";
-      adminUid.textContent = user.uid || "";
-      uidPanel.style.display = "block";
-      loginButton.textContent = "เข้าสู่ระบบแล้ว";
-      loginButton.disabled = true;
-      // Intentionally keep the donation board hidden until Firestore access rules/data are configured.
+    $("copy-uid").addEventListener("click", async () => {
+      try { await navigator.clipboard.writeText($("admin-uid").textContent); status.textContent = "คัดลอก User UID แล้วค่ะ"; }
+      catch (_) { status.textContent = "คัดลอกไม่สำเร็จ กรุณาเลือกและคัดลอก UID ด้วยตนเอง"; }
     });
 
-    document.getElementById("copy-uid").addEventListener("click", async function () {
+    $("add-member").addEventListener("click", async () => {
+      if (!isAdmin) return;
+      const email = $("member-email").value.trim().toLowerCase();
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { memberStatus.textContent = "กรุณากรอกอีเมลให้ถูกต้องค่ะ"; return; }
+      const button = $("add-member"); button.disabled = true;
       try {
-        await navigator.clipboard.writeText(adminUid.textContent);
-        status.textContent = "คัดลอก User UID แล้วค่ะ";
+        await db.collection("allowedEmails").doc(email).set({ email, active: true, addedAt: firebase.firestore.FieldValue.serverTimestamp() });
+        $("member-email").value = "";
+        memberStatus.textContent = "เพิ่มสมาชิกเรียบร้อยแล้วค่ะ";
+        await renderMembers();
       } catch (error) {
-        status.textContent = "คัดลอกไม่สำเร็จ กรุณาเลือกและคัดลอก UID ด้วยตนเอง";
+        memberStatus.textContent = "เพิ่มสมาชิกไม่สำเร็จ: " + error.message;
+      } finally { button.disabled = false; }
+    });
+
+    auth.onAuthStateChanged(async user => {
+      currentUser = user || null;
+      isAdmin = false;
+      if (refreshTimer) { clearInterval(refreshTimer); refreshTimer = null; }
+      adminPanel.style.display = "none";
+      if (!user) { showLogin(); return; }
+      const email = String(user.email || "").trim().toLowerCase();
+      try {
+        if (user.uid === ADMIN_UID) {
+          isAdmin = true;
+        } else {
+          const allowed = await db.collection("allowedEmails").doc(email).get();
+          const data = allowed.exists ? allowed.data() : null;
+          if (!data || data.active !== true || String(data.email || "").toLowerCase() !== email) {
+            status.textContent = "บัญชีนี้ยังไม่ได้รับอนุญาต ระบบกำลังออกจากระบบ…";
+            await auth.signOut();
+            showLogin("บัญชีนี้ยังไม่ได้รับอนุญาตให้เข้าชมบอร์ดค่ะ");
+            return;
+          }
+        }
+        if (isAdmin) {
+          $("admin-email").textContent = user.email || "";
+          $("admin-uid").textContent = user.uid || "";
+          uidPanel.style.display = "block";
+          status.textContent = "ยืนยันบัญชีผู้ดูแลเรียบร้อยแล้วค่ะ";
+          adminPanel.style.display = "block";
+          await renderMembers();
+        }
+        showBoard();
+        await loadBoard();
+        refreshTimer = setInterval(loadBoard, 30000);
+      } catch (error) {
+        console.error("Access check error:", error);
+        try { await auth.signOut(); } catch (_) {}
+        showLogin("ตรวจสอบสิทธิ์ไม่สำเร็จ: " + (error.message || "กรุณาลองใหม่อีกครั้ง"));
       }
     });
   } catch (error) {
