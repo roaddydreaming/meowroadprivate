@@ -291,16 +291,22 @@ footer{text-align:center;color:#b49a7e;font-size:11px;margin-top:22px}.contact-l
   const SHEET_ID = "1Dy1Q4Gjp7B3_Hsgf6d0d8hSexc8qPVSgwD6uFuFpRF";
   const PUBLIC_GID = "472380024";
   const DISPLAY_GID = "533382433"; // ใช้แสดงผู้สนับสนุนล่าสุดจากหน้า 3
+  const CURRENCY_LOCALE = "th-TH";
+  const REFRESH_EVERY_MS = 30000;
+  const MANUAL_DONATIONS = [];
+
   const RANKS = [
-    [10000, "เทพเหมียว"],
-    [7000, "ผู้พิทักษ์อาณาจักรฝันหวาน"],
-    [5000, "มหาเศรษฐีโรงงานแซลมอน"],
-    [3000, "เจ้าหญิงเงือกแห่งท้องทะเล"],
-    [1000, "นางฟ้าแม่ทูนหัว"],
-    [500, "เชฟปรุงปลาทูทองคำ"],
-    [100, "กัปตันเรือขนส่งปลา"],
-    [50, "ภูติส่งเสบียงตัวน้อย"],
-    [1, "นักตกปลาพเนจร"]
+    { min: 10000, title: "ผู้พิทักษ์อาณาจักรฝันหวาน" },
+    { min: 7000, title: "แม่มดแห่งละอองดาว" },
+    { min: 5000, title: "มหาเศรษฐีโรงงานแซลมอน" },
+    { min: 3000, title: "เจ้าหญิงเงือกแห่งท้องทะเล" },
+    { min: 1000, title: "นางฟ้าแม่ทูนหัว" },
+    { min: 700, title: "เชฟปรุงปลาทูทองคำ" },
+    { min: 500, title: "ผู้ดูแลบ่อน้ำต้องมนตร์" },
+    { min: 250, title: "กัปตันเรือขนส่งปลา" },
+    { min: 100, title: "ภูตส่งเสบียงตัวน้อย" },
+    { min: 50, title: "จอมโจรเงามายา" },
+    { min: 1, title: "นักตกปลาพเนจร" }
   ];
 
   const $ = id => document.getElementById(id);
@@ -327,9 +333,9 @@ footer{text-align:center;color:#b49a7e;font-size:11px;margin-top:22px}.contact-l
     loginButton.disabled = false;
     loginButton.textContent = "G  เข้าสู่ระบบด้วย Google";
   }
-  function getRank(amount) {
-    return (RANKS.find(([min]) => amount >= min) || [0, "ผู้มาเยือน"])[1];
-  }
+function getRank(amount) {
+  return (RANKS.find(rank => amount >= rank.min) || { title: "ผู้มาเยือน" }).title;
+}
   function readSheet(gid) {
     return new Promise((resolve, reject) => {
       const script = document.createElement("script");
